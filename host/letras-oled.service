@@ -1,0 +1,19 @@
+[Unit]
+Description=Letras OLED + botones (ESP32 + SSD1306)
+After=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/ESP32_Lyrics_OLED/host
+ExecStart=%h/ESP32_Lyrics_OLED/host/.venv/bin/python %h/ESP32_Lyrics_OLED/host/lyrics_bridge.py
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+# Necesario para que zenity/notify-send muestren los popups desde systemd.
+Environment=DISPLAY=:0
+Environment=XDG_RUNTIME_DIR=/run/user/%U
+# Si usas Wayland puro y no aparece la ventana, descomenta:
+# Environment=WAYLAND_DISPLAY=wayland-0
+
+[Install]
+WantedBy=default.target
