@@ -24,15 +24,18 @@
  *  Al arrancar el ESP32 envia "RDY 1" por el puerto serie.
  *
  *  Botones (a GND, usan el pull-up interno):
- *    GPIO 4   -> envia "CMD:DATETIME"  (la PC muestra hora y fecha)
- *    GPIO 5   -> envia "CMD:WEATHER"   (la PC muestra el clima)
- *    GPIO 13  -> envia "CMD:PLAYPAUSE" (la PC pausa/reanuda la musica)
+ *    ESP32-C3 Super Mini: GPIO 4 (HORA), GPIO 5 (CLIMA), GPIO 6 (PLAY/PAUSA)
+ *    ESP32 clasico:       GPIO 4 (HORA), GPIO 5 (CLIMA), GPIO 13 (PLAY/PAUSA)
  *
  *  Conexionado (modulo OLED I2C de 4 pines):
- *    OLED VCC -> ESP32 3V3
- *    OLED GND -> ESP32 GND
- *    OLED SDA -> ESP32 GPIO 21   (en S3/C3 cambia los #define)
- *    OLED SCL -> ESP32 GPIO 22
+ *    ESP32-C3 Super Mini (por defecto en este sketch):
+ *      OLED VCC -> 3V3
+ *      OLED GND -> GND
+ *      OLED SDA -> GPIO 8   (comparte pin con el LED integrado)
+ *      OLED SCL -> GPIO 9   (comparte pin con el boton BOOT)
+ *    ESP32 clasico:
+ *      OLED SDA -> GPIO 21
+ *      OLED SCL -> GPIO 22
  *  Direccion I2C habitual: 0x3C (algunos modulos usan 0x3D).
  *
  *  Librerias necesarias (Arduino IDE -> Gestor de librerias):
@@ -40,8 +43,10 @@
  *    - Adafruit GFX Library
  *    - Adafruit BusIO (se instala como dependencia)
  *
- *  Placa: ESP32 Dev Module (o la que tengas). Si usas una placa con
- *  USB nativo (S3, C3, C6...) activa "USB CDC On Boot: Enabled".
+ *  Placa ESP32-C3 Super Mini: selecciona "ESP32C3 Dev Module" (o
+ *  "Nologo ESP32C3 Super Mini") y activa "USB CDC On Boot: Enabled".
+ *  En un ESP32 clasico: "ESP32 Dev Module". Los pines se eligen solos
+ *  segun la placa con la que compilas.
  * =====================================================================
  */
 
@@ -56,17 +61,24 @@
 #define OLED_ADDR      0x3C   // 0x3D si tu modulo no responde
 #define OLED_RESET     -1
 
-// Pines I2C. En un ESP32 clasico son 21/22.
-#define I2C_SDA        21
-#define I2C_SCL        22
+// Pines segun la placa. En el ESP32-C3 Super Mini se usan GPIO 8/9 para
+// I2C (pines habituales de la placa) y GPIO 4/5/6 para los botones.
+// En el ESP32 clasico se mantienen GPIO 21/22 y GPIO 4/5/13.
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  #define I2C_SDA        8
+  #define I2C_SCL        9
+  #define PIN_BOTON_HORA 4
+  #define PIN_BOTON_CLIMA 5
+  #define PIN_BOTON_PLAY 6
+#else
+  #define I2C_SDA        21
+  #define I2C_SCL        22
+  #define PIN_BOTON_HORA 4
+  #define PIN_BOTON_CLIMA 5
+  #define PIN_BOTON_PLAY 13
+#endif
 
 #define SERIAL_BAUD    115200
-
-// Botones (una pata al GPIO, la otra a GND; pull-up interno).
-// Pines seguros en un ESP32 clasico: 4, 5, 13.
-#define PIN_BOTON_HORA    4
-#define PIN_BOTON_CLIMA   5
-#define PIN_BOTON_PLAY   13
 #define BOTON_DEBOUNCE_MS 40
 
 // La letra va siempre en grande: 12x16 px por caracter, 4 renglones por
@@ -691,12 +703,14 @@ void setup() {
 
   if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
     Serial.println("ERR:OLED");
-#ifdef LED_BUILTIN
+#if defined(LED_BUILTIN) && !defined(CONFIG_IDF_TARGET_ESP32C3)
     pinMode(LED_BUILTIN, OUTPUT);
 #endif
     while (true) {
       Serial.println("ERR:OLED (revisa SDA/SCL/direccion 0x3C)");
-#ifdef LED_BUILTIN
+#if defined(LED_BUILTIN) && !defined(CONFIG_IDF_TARGET_ESP32C3)
+      // En el C3 Super Mini GPIO8 es el LED integrado pero tambien SDA:
+      // no se toca para no interferir con el bus I2C.
       digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
 #endif
       delay(1000);

@@ -79,7 +79,7 @@ ESP32_Lyrics_OLED/
 
 | Elemento | Detalle |
 |---|---|
-| ESP32 | DevKit V1 / WROOM-32, o S3/C3 (sirve cualquiera con USB) |
+| ESP32 | **ESP32-C3 Super Mini** (configuración por defecto), o DevKit V1 / WROOM-32 / S3 (sirve cualquiera con USB) |
 | Pantalla | OLED SSD1306 128×64 I2C, 4 pines |
 | Pulsadores | 3 botones (2 o 4 patas), sin resistencias |
 | Cables | 4 dupont para la OLED + 3 para los botones |
@@ -92,34 +92,55 @@ aliméntalo a **3,3 V**: así el bus I2C queda al nivel correcto del ESP32.
 
 ## 3. Cableado
 
+Por defecto el sketch está preparado para la **ESP32-C3 Super Mini**:
+
 ```
-     ESP32 DevKit V1                 OLED SSD1306 (I2C)
-    ┌───────────────┐               ┌──────────────────┐
-    │          3V3  ├───────────────┤ VCC              │
-    │          GND  ├───────────────┤ GND              │
-    │      GPIO 21  ├───────────────┤ SDA              │
-    │      GPIO 22  ├───────────────┤ SCL              │
-    └───────────────┘               └──────────────────┘
+   ESP32-C3 Super Mini              OLED SSD1306 (I2C)
+  ┌─────────────────┐               ┌──────────────────┐
+  │             3V3 ├───────────────┤ VCC              │
+  │             GND ├───────────────┤ GND              │
+  │          GPIO 8 ├───────────────┤ SDA              │
+  │          GPIO 9 ├───────────────┤ SCL              │
+  └─────────────────┘               └──────────────────┘
 ```
 
-| OLED | ESP32 clásico | ESP32-S3 | ESP32-C3 |
+| OLED | ESP32-C3 Super Mini | ESP32 clásico | ESP32-S3 |
 |---|---|---|---|
 | VCC | 3V3 | 3V3 | 3V3 |
 | GND | GND | GND | GND |
-| SDA | GPIO 21 | GPIO 8 | GPIO 8 |
-| SCL | GPIO 22 | GPIO 9 | GPIO 9 |
+| SDA | GPIO 8 | GPIO 21 | GPIO 8 |
+| SCL | GPIO 9 | GPIO 22 | GPIO 9 |
 
-Si tu placa usa otros pines, cámbialos al principio del sketch:
+> En la Super Mini, **GPIO 8** también va al LED integrado y **GPIO 9** al
+> pulsador **BOOT**. El módulo OLED lleva pull-ups en SDA/SCL, así que el
+> arranque normal no se ve afectado. Alimentá siempre la OLED desde **3V3**.
+
+Si tu placa usa otros pines, cámbialos al principio del sketch. El bloque de
+la Super Mini es:
 
 ```cpp
-#define I2C_SDA 21
-#define I2C_SCL 22
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  #define I2C_SDA        8
+  #define I2C_SCL        9
+  #define PIN_BOTON_HORA 4
+  #define PIN_BOTON_CLIMA 5
+  #define PIN_BOTON_PLAY 6
+#else
+  #define I2C_SDA        21
+  #define I2C_SCL        22
+  #define PIN_BOTON_HORA 4
+  #define PIN_BOTON_CLIMA 5
+  #define PIN_BOTON_PLAY 13
+#endif
 #define OLED_ADDR 0x3C   // algunos módulos usan 0x3D
 ```
 
+Los pines se eligen solos según la placa con la que compilás, así que el mismo
+sketch sigue funcionando en un ESP32 clásico.
+
 **Dirección I2C:** casi todos los módulos son `0x3C`. Si la pantalla no
 arranca, abre `firmware/i2c_scan/i2c_scan.ino`, súbelo y mira el Monitor Serie:
-te dirá la dirección real.
+te dirá la dirección real (ese sketch también detecta los pines según la placa).
 
 ### Botones
 
@@ -127,37 +148,32 @@ Los tres pulsadores van entre el GPIO y **GND** (sin resistencias: se usa el
 pull-up interno). Si el pulsador tiene 4 patas, usa dos patas **diagonales**.
 
 ```
-        ESP32 DevKit V1
-       ┌───────────────┐
-       │      GPIO 4   ●──────┐
-       │              │   [HORA]
-       │      GND      ●──────┘
-       │               │
-       │      GPIO 5   ●──────┐
-       │              │   [CLIMA]
-       │      GND      ●──────┘
-       │               │
-       │      GPIO 13  ●──────┐
-       │              │ [PLAY/PAUSA]
-       │      GND      ●──────┘
-       └───────────────┘
+        ESP32-C3 Super Mini
+       ┌─────────────────┐
+       │          GPIO 4 ●──────┐
+       │                 │   [HORA]
+       │           GND   ●──────┘
+       │                 │
+       │          GPIO 5 ●──────┐
+       │                 │   [CLIMA]
+       │           GND   ●──────┘
+       │                 │
+       │          GPIO 6 ●──────┐
+       │                 │ [PLAY/PAUSA]
+       │           GND   ●──────┘
+       └─────────────────┘
 ```
 
-| Botón | GPIO | Para qué |
-|---|---|---|
-| HORA | GPIO 4 | Popup con la hora y la fecha |
-| CLIMA | GPIO 5 | Popup con el clima (Open-Meteo) |
-| PLAY/PAUSA | GPIO 13 | Pausa o reanuda la música |
+| Botón | ESP32-C3 Super Mini | ESP32 clásico | Para qué |
+|---|---|---|---|
+| HORA | GPIO 4 | GPIO 4 | Popup con la hora y la fecha |
+| CLIMA | GPIO 5 | GPIO 5 | Popup con el clima (Open-Meteo) |
+| PLAY/PAUSA | GPIO 6 | GPIO 13 | Pausa o reanuda la música |
 
-Puedes cambiar los pines en el sketch:
-
-```cpp
-#define PIN_BOTON_HORA    4
-#define PIN_BOTON_CLIMA   5
-#define PIN_BOTON_PLAY   13
-```
-
-Evita GPIO 0, 2, 12 y 15 (pines de arranque) y GPIO 6–11 (memoria flash).
+En la Super Mini, GPIO 13 no existe: por eso PLAY/PAUSA pasa a **GPIO 6**.
+Evitá GPIO 2, 8 y 9 para botones (pines de arranque/BOOT/LED) y usá 3, 4, 5,
+6, 7 o 10. En un ESP32 clásico evitá GPIO 0, 2, 12 y 15 (arranque) y GPIO 6–11
+(memoria flash).
 
 ---
 
@@ -179,8 +195,11 @@ Evita GPIO 0, 2, 12 y 15 (pines de arranque) y GPIO 6–11 (memoria flash).
 3. Abre `firmware/lyrics_oled/lyrics_oled.ino`.
 
 4. Selecciona tu placa y el puerto USB:
-   - Placa: *ESP32 Dev Module* (o *ESP32S3 Dev Module*, *ESP32C3 Dev Module*).
+   - Placa (C3 Super Mini): *ESP32C3 Dev Module* (o *Nologo ESP32C3 Super Mini*).
+   - Placa (clásico): *ESP32 Dev Module*.
    - **Importante en S3/C3/C6:** *Herramientas → USB CDC On Boot → **Enabled***.
+   - En Linux con la C3 Super Mini el puerto suele ser `/dev/ttyACM0`; con un
+     ESP32 clásico con chip CH340/CP210x suele ser `/dev/ttyUSB0`.
    - En Linux, si el puerto no aparece o no tienes permiso:
      ```bash
      sudo usermod -aG dialout $USER   # cierra sesión y vuelve a entrar
@@ -204,10 +223,10 @@ El proyecto incluye `upload.sh`, que detecta el puerto, compila y sube:
 
 ```bash
 cd ~/ESP32_Lyrics_OLED
-./upload.sh                          # ESP32 clásico
-./upload.sh /dev/ttyUSB0             # puerto concreto
+./upload.sh                          # ESP32-C3 Super Mini (por defecto)
+./upload.sh /dev/ttyACM0             # puerto concreto
+FQBN=esp32:esp32:esp32 ./upload.sh   # ESP32 clásico
 FQBN=esp32:esp32:esp32s3:CDCOnBoot=cdc ./upload.sh   # ESP32-S3
-FQBN=esp32:esp32:esp32c3:CDCOnBoot=cdc ./upload.sh   # ESP32-C3
 ```
 
 Para ver el puerto que se está usando:
@@ -430,10 +449,10 @@ En `firmware/lyrics_oled/lyrics_oled.ino`:
 | `PANEL_MS` | `14000` | Duración del panel de hora/clima antes de volver a la letra |
 | `PAUSE_TOP` / `PAUSE_BOTTOM` | `1400` | Pausa en los extremos (ms) |
 | `FRAME_MS` | `40` | Refresco (~25 fps) |
-| `I2C_SDA`, `I2C_SCL`, `OLED_ADDR` | 21, 22, 0x3C | Conexionado |
+| `I2C_SDA`, `I2C_SCL`, `OLED_ADDR` | 8, 9, 0x3C (C3 Super Mini) / 21, 22, 0x3C (clásico) | Conexionado |
 | `PIN_BOTON_HORA` | `4` | GPIO del botón de hora |
 | `PIN_BOTON_CLIMA` | `5` | GPIO del botón de clima |
-| `PIN_BOTON_PLAY` | `13` | GPIO del botón play/pausa |
+| `PIN_BOTON_PLAY` | `6` (C3 Super Mini) / `13` (clásico) | GPIO del botón play/pausa |
 | `BOTON_DEBOUNCE_MS` | `40` | Antirrebote de los pulsadores |
 
 En `host/lyrics_bridge.py`: `MAX_TITLE_CHARS`, `MAX_ARTIST_CHARS`,
@@ -453,6 +472,8 @@ Monitor Serie o añadiendo una orden al script).
 | La hora o el clima no cambian la pantalla | El panel dura 14 s (`PANEL_MS`) y vuelve a la letra. Si nunca aparece, mirá la consola: debe salir `D:...` o `W:...`. |
 | La fecha/hora del reloj se atrasa | La hora se resincroniza cada 30 s mientras no hay música; con música no se refresca, pero al pulsar HORA vuelve a quedar exacta. |
 | El puerto no aparece | Cable solo de carga, permisos (`dialout`), o placa sin drivers CH340. Prueba `--list-ports`. |
+| No aparece `/dev/ttyACM` en la C3 Super Mini | Usá cable de datos y, si no entra en modo descarga, mantené pulsado **BOOT** (GPIO 9) mientras conectás el USB; luego soltalo y reintentá `./upload.sh`. |
+| `ERR:OLED` en la C3 Super Mini | Verificá SDA=GPIO 8, SCL=GPIO 9, VCC a 3V3 y la dirección (`0x3C`/`0x3D`) con `i2c_scan.ino`. |
 | Se reinicia al abrir el puerto | Es normal en ESP32 clásico (auto-reset); el programa espera `RDY` y reenvía todo. |
 | La letra va adelantada o atrasada | Ajusta `--offset` en ms: positivo adelanta, negativo retrasa. |
 | Sale una canción equivocada | `playerctl` elige el reproductor activo. Usa `--player spotify` (o el nombre que salga en `playerctl -l`). |

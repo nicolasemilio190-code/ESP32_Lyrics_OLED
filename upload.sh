@@ -2,17 +2,18 @@
 # Compila y sube el firmware al ESP32.
 #
 # Uso:
-#   ./upload.sh                      -> detecta el puerto solo
-#   ./upload.sh /dev/ttyUSB0         -> puerto concreto
+#   ./upload.sh                      -> ESP32-C3 Super Mini, detecta el puerto
+#   ./upload.sh /dev/ttyACM0         -> puerto concreto
+#   FQBN=esp32:esp32:esp32 ./upload.sh                    -> ESP32 clasico
 #   FQBN=esp32:esp32:esp32s3:CDCOnBoot=cdc ./upload.sh
-#   FQBN=esp32:esp32:esp32c3:CDCOnBoot=cdc ./upload.sh
 #
-# Placas con USB nativo (S3/C3/C6): usa el FQBN con CDCOnBoot=cdc.
+# Por defecto compila para ESP32-C3 con USB nativo (CDCOnBoot=cdc),
+# que es lo que usa la placa ESP32-C3 Super Mini.
 
 set -euo pipefail
 cd "$(dirname "$0")"
 
-FQBN="${FQBN:-esp32:esp32:esp32}"
+FQBN="${FQBN:-esp32:esp32:esp32c3:CDCOnBoot=cdc}"
 
 PORT="${1:-}"
 if [ -z "$PORT" ]; then

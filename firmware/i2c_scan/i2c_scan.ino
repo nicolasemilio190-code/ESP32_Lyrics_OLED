@@ -6,10 +6,15 @@
 
 #include <Wire.h>
 
-// Cambia estos pines si tu placa no es un ESP32 clasico:
-//   ESP32-S3 / ESP32-C3 suelen usar SDA=8, SCL=9
-#define I2C_SDA 21
-#define I2C_SCL 22
+// ESP32-C3 Super Mini / ESP32-S3 usan SDA=8, SCL=9.
+// ESP32 clasico usa SDA=21, SCL=22.
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  #define I2C_SDA 8
+  #define I2C_SCL 9
+#else
+  #define I2C_SDA 21
+  #define I2C_SCL 22
+#endif
 
 void setup() {
   Serial.begin(115200);
